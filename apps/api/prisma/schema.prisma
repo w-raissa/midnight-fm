@@ -1,0 +1,296 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Genre {
+ RNB
+ SOUL
+ JAZZ
+ FUNK
+ POP
+ ROCK
+ ELECTRO
+ DANCE
+ HIP_HOP
+ GOSPEL
+ CLASSIC
+}
+
+enum Mood {
+ NOSTALGIC
+ ROMANTIC
+ ENERGETIC
+ MELANCHOLIC
+ HAPPY
+ SPIRITUAL
+ CHILL
+}
+
+enum RadioMode {
+ MIDNIGHT
+ RAIN
+ FIRST_LOVE
+ SUMMER
+ RNB_90S
+ SOUL_CLASSIC
+ RETRO_CLUB
+ CUSTOM
+}
+
+enum Emotion {
+ JOY
+ SADNESS
+ LOVE
+ NOSTALGIA
+ EXCITEMENT
+ CALM
+ PRIDE
+ LONGING
+}
+
+enum BadgeCode {
+ FIRST_MEMORY
+ TEN_MEMORIES
+ HUNDRED_TRACKS
+ RETRO_LOVER
+ SOUL_EXPLORER
+ NIGHT_OWL
+ MEMORY_KEEPER
+}
+
+enum UserLevel {
+DISCOVERER
+PASSIONATE
+ARCHIVIST
+GUARDIAN
+}
+
+model User {
+id               String             @id @default(uuid())
+email            String             @unique
+username         String             @unique
+passwordHash     String
+avatarUrl        String?
+bio              String?
+level            UserLevel          @default(DISCOVERER)
+isPublic         Boolean            @default(true)
+createdAt        DateTime           @default(now())
+updatedAt        DateTime           @updatedAt
+
+memories         Memory[]
+playlists        Playlist[]
+listeningHistory ListeningHistory[]
+musicDna         MusicDNA?
+radio            Radio?
+userDistricts    UserDistrict[]
+userBadges       UserBadge[]
+
+followedBy       Follow[]           @relation("following")
+following        Follow[]           @relation("follower")
+
+@@index([email])
+@@index([username])
+}
+
+model Track {
+id               String             @id @default(uuid())
+externalId       String             @unique
+title            String
+artist           String
+album            String?
+year             Int
+genre            Genre
+mood             Mood[]
+durationMs       Int
+coverUrl         String?
+previewUrl       String?
+popularity       Int                @default(0)
+createdAt        DateTime           @default(now())
+
+memories         Memory[]
+listeningHistory ListeningHistory[]
+playlistTracks   PlaylistTrack[]
+radioQueues      RadioQueueItem[]
+
+@@index([artist])
+@@index([genre])
+@@index([year])
+}
+
+model Memory {
+id          String      @id @default(uuid())
+userId      String
+trackId     String
+text        String?
+photoUrl    String?
+videoUrl    String?
+memoryDate  DateTime?
+location    String?
+emotion     Emotion?
+isPublic    Boolean     @default(false)
+createdAt   DateTime    @default(now())
+updatedAt   DateTime    @updatedAt
+
+user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+track       Track       @relation(fields: [trackId], references: [id], onDelete: Restrict)
+
+@@index([userId])
+@@index([trackId])
+@@index([emotion])
+@@index([memoryDate])
+}
+
+model ListeningHistory {
+id                String      @id @default(uuid())
+userId            String
+trackId           String
+listenedAt        DateTime    @default(now())
+durationListened  Int
+source            String
+radioMode         RadioMode?
+
+user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+track             Track       @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+@@index([userId, listenedAt])
+@@index([trackId])
+}
+
+model MusicDNA {
+id            String     @id @default(uuid())
+userId        String     @unique
+nostalgia     Float      @default(0)
+romance       Float      @default(0)
+soul          Float      @default(0)
+energy        Float      @default(0)
+discovery     Float      @default(0)
+spirituality  Float      @default(0)
+
+topEra        String?
+topGenres     Genre[]
+topMoods      Mood[]
+peakHour      Int?
+archetype     String?
+description   String?
+
+updatedAt     DateTime   @updatedAt
+
+user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Radio {
+id            String            @id @default(uuid())
+userId        String            @unique
+currentMode   RadioMode         @default(MIDNIGHT)
+isPlaying     Boolean           @default(false)
+currentIndex  Int               @default(0)
+
+createdAt     DateTime          @default(now())
+updatedAt     DateTime          @updatedAt
+
+user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+queue         RadioQueueItem[]
+}
+
+model RadioQueueItem {
+id          String     @id @default(uuid())
+radioId     String
+trackId     String
+position    Int
+source      String
+
+radio       Radio      @relation(fields: [radioId], references: [id], onDelete: Cascade)
+track       Track      @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+@@unique([radioId, position])
+@@index([radioId])
+}
+
+model Playlist {
+id          String           @id @default(uuid())
+userId      String
+name        String
+coverUrl    String?
+isPublic    Boolean          @default(false)
+
+createdAt   DateTime         @default(now())
+updatedAt   DateTime         @updatedAt
+
+user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+tracks      PlaylistTrack[]
+
+@@index([userId])
+}
+
+model PlaylistTrack {
+playlistId  String
+trackId     String
+position    Int
+addedAt     DateTime @default(now())
+
+playlist    Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+track       Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+@@id([playlistId, trackId])
+@@index([playlistId])
+}
+
+model District {
+id                String         @id @default(uuid())
+name              String         @unique
+slug              String         @unique
+primaryMood       Mood
+era               String?
+colorHex          String
+positionX         Float
+positionZ         Float
+unlockCondition   String
+unlockThreshold   Int
+
+userDistricts     UserDistrict[]
+}
+
+model UserDistrict {
+userId       String
+districtId   String
+unlockedAt   DateTime @default(now())
+
+user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+district     District @relation(fields: [districtId], references: [id], onDelete: Cascade)
+
+@@id([userId, districtId])
+}
+
+model UserBadge {
+id         String     @id @default(uuid())
+userId     String
+badge      BadgeCode
+earnedAt   DateTime   @default(now())
+
+user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+@@unique([userId, badge])
+@@index([userId])
+}
+
+model Follow {
+followerId   String
+followingId  String
+createdAt    DateTime @default(now())
+
+follower     User @relation("follower", fields: [followerId], references: [id])
+following    User @relation("following", fields: [followingId], references: [id])
+
+@@id([followerId, followingId])
+@@index([followerId])
+@@index([followingId])
+}
